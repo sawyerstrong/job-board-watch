@@ -1,0 +1,66 @@
+name: Check jobs
+
+# The daily schedule is removed in this snapshot; the workflow runs only when started by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Print matches without posting to Discord or saving state
+        type: boolean
+        default: false
+      test_mention_user_id:
+        description: Test run - post to Discord mentioning this user ID, without saving state, so the matches still go out on the next real run
+        type: string
+        default: ""
+      only:
+        description: Check only the companies whose names contain these comma-separated terms (for example "broad")
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: check-jobs
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Check job boards
+        run: npm run check -- ${{ inputs.dry_run && '--dry-run' || '' }} ${ONLY:+--only "$ONLY"}
+        env:
+          ONLY: ${{ inputs.only }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DISCORD_MENTION_USER_ID: ${{ inputs.test_mention_user_id || vars.DISCORD_MENTION_USER_ID }}
+
+      # Runs even when a board failed, so jobs from the boards that worked aren't re-alerted tomorrow.
+      # Skipped for dry runs and test runs.
+      - name: Commit state
+        if: ${{ always() && !inputs.dry_run && !inputs.test_mention_user_id }}
+        run: |
+          if [ ! -f data/state.json ]; then
+            echo "No state file written"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898118+github-actions[bot]@users.noreply.github.com"
+          git add data/state.json
+          if git diff --cached --quiet; then
+            echo "State unchanged"
+          else
+            git commit -m "chore: update job state"
+            git pull --rebase
+            git push
+          fi

@@ -1,0 +1,22 @@
+{
+  "name": "job-board-watch",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Checks company job boards for genetic counseling and related roles and posts new matches to Discord",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "check": "tsx src/main.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "cheerio": "^1.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.2",
+    "tsx": "^4.23.13",
+    "typescript": "^5.9.3"
+  }
+}
